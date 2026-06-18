@@ -56,6 +56,63 @@ Fcy = 4MHz (1 instrucción = 1µs). Usar `__delay_ms()`/`__delay_us()` de XC8.
 Los delays HC08 estaban calculados para 7.3728MHz.
 
 ## EEPROM vs Flash
-HC08 usaba Flash con rutinas ROM. PIC18 usa EEPROM interna con funciones XC8:
-- `eeprom_read(addr)`
-- `eeprom_write(addr, data)`
+HC08 usaba Flash con rutinas ROM. PIC18 usa EEPROM interna.
+
+**Importante:** XC8 v2.45 no incluye `eeprom_read()`/`eeprom_write()` incorporadas.
+El código implementa acceso EEPROM manual en `eeprom.c`:
+```c
+static uint8_t EEPROM_Read(uint8_t addr) {
+    while (EECON1bits.WR);
+    EEADR = addr;
+    EECON1bits.EEPGD = 0;
+    EECON1bits.CFGS = 0;
+    EECON1bits.RD = 1;
+    return EEDATA;
+}
+
+static void EEPROM_Write(uint8_t addr, uint8_t data) {
+    while (EECON1bits.WR);
+    EEADR = addr;
+    EEDATA = data;
+    EECON1bits.EEPGD = 0;
+    EECON1bits.CFGS = 0;
+    EECON1bits.WREN = 1;
+    INTCONbits.GIE = 0;
+    EECON2 = 0x55;
+    EECON2 = 0xAA;
+    EECON1bits.WR = 1;
+    INTCONbits.GIE = 1;
+    EECON1bits.WREN = 0;
+}
+```
+
+## Modos Especiales
+- **Debug mode:** Mantener MENOS + RESET presionados al encender. Muestra valores ADC en tiempo real y permite ajustar sensibilidad manualmente con MAS/MENOS.
+- **Reset a defaults:** Mantener RESET presionado >5 segundos. Muestra "Loading Defaults" y restaura EEPROM.
+- **Menu timeout:** 4 segundos sin actividad → vuelve a pantalla detector.
+
+## Compilación y Programación
+```bash
+# Build (MPLAB X Makefile)
+make
+
+# Clean
+make clean
+
+# Clobber (eliminar todos los builds)
+make clobber
+
+# Programar con Pickit3/4 via MPLAB IPE
+# O usar script personalizado:
+# make flash  (si está configurado en el Makefile)
+```
+
+## Estructura del código
+| Archivo | Propósito |
+|---------|-----------|
+| `main.c` | Entry point, menú, detección, auto-reset |
+| `config.h` | Fuses, pines, límites, constantes |
+| `rutinasMisc.c/h` | LCD, potenciómetros digitales, display, vúmetro |
+| `timers.c/h` | Timer2 (1ms base), coil pulse, ADC sampling, PWM audio |
+| `eeprom.c/h` | Persistencia de configuración |
+| `uart.c/h` | Debug serial (EUSART, 9600 baud) |

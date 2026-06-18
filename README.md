@@ -38,4 +38,4 @@ Puerto del detector de metales Pulse desde MC68HC908AP32 a PIC18F4620.
 - Timer2 para base 1ms (vs TIM2)
 - CCP1 para PWM (vs TIM1)
 - Botones por polling (vs KBI)
-# pic18f4620_pulse_m
+
